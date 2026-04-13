@@ -34,6 +34,18 @@ migrate_working_dir/
 /coverage/
 android/.gradle/
 
+# Linux
+linux/
+
+# macOS
+macos/
+
+# Windows
+windows/
+
+# iOS (si tu ne veux que Android)
+# ios/
+
 # Symbolication related
 app.*.symbols
 
