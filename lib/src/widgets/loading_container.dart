@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 class LoadingContainer extends StatelessWidget {
-  const LoadingContainer({super.key});
+  final String? message;
+
+  const LoadingContainer({super.key, this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -12,6 +14,7 @@ class LoadingContainer extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
@@ -62,6 +65,17 @@ class LoadingContainer extends StatelessWidget {
                 ),
               ],
             ),
+            if (message != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                message!,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isDark ? Colors.grey[400] : Colors.grey[600],
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ],
         ),
       ),

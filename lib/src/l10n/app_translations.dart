@@ -70,6 +70,26 @@ class Translations {
       'ask_hn': 'Ask HN',
       'show_hn': 'Show HN',
       'jobs': 'Emplois',
+      'read_full_article': 'Lire l\'article complet',
+      'about_title': 'À propos',
+      'about_name': 'Séraphin KABORE',
+      'about_role': 'Développeur Flutter & Full-Stack',
+      'about_location': '📍 Ouagadougou, Burkina Faso',
+      'about_section_title': '🧑‍💻 À propos',
+      'about_description': 'Passionné par la création d\'applications mobiles et web soignées. '
+          'Je construis des produits de A à Z — de l\'architecture backend '
+          'jusqu\'à l\'expérience utilisateur finale.\n\n'
+          'Cette app est un projet open source que j\'ai développé pour '
+          'rendre Hacker News accessible, rapide et agréable à lire, '
+          'y compris en français.',
+      'about_tech_stack': '🛠️ Stack technique',
+      'about_project': '📱 Ce projet',
+      'about_download_apk': 'Télécharger l\'APK',
+      'about_source_code': 'Code source — GitHub',
+      'about_license': 'Open source · MIT License',
+      'about_contact': '📬 Me contacter',
+      'about_github': 'GitHub — Sera3829',
+      'about_footer': 'Fait avec Flutter · Open Source',
     },
     AppLocale.en: {
       'app_title': 'HN News',
@@ -100,6 +120,26 @@ class Translations {
       'ask_hn': 'Ask HN',
       'show_hn': 'Show HN',
       'jobs': 'Jobs',
+      'read_full_article': 'Read full article',
+      'about_title': 'About',
+      'about_name': 'Séraphin KABORE',
+      'about_role': 'Flutter & Full-Stack Developer',
+      'about_location': '📍 Ouagadougou, Burkina Faso',
+      'about_section_title': '🧑‍💻 About',
+      'about_description': 'Passionate about crafting polished mobile and web applications. '
+          'I build products end‑to‑end — from backend architecture '
+          'to the final user experience.\n\n'
+          'This app is an open‑source project I developed to make '
+          'Hacker News accessible, fast, and enjoyable to read, '
+          'including in English.',
+      'about_tech_stack': '🛠️ Tech Stack',
+      'about_project': '📱 This Project',
+      'about_download_apk': 'Download APK',
+      'about_source_code': 'Source code — GitHub',
+      'about_license': 'Open source · MIT License',
+      'about_contact': '📬 Contact me',
+      'about_github': 'GitHub — Sera3829',
+      'about_footer': 'Made with Flutter · Open Source',
     },
   };
 

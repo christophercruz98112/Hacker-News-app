@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import '../blocs/comments_provider.dart';
 import '../models/item_model.dart';
 import '../widgets/comment.dart';
+import '../widgets/loading_container.dart';
 import '../l10n/app_translations.dart';
 import 'user_profile.dart';
+import 'article_web_view.dart';
 
 class NewsDetail extends StatefulWidget {
   final int? itemId;
@@ -30,7 +32,7 @@ class _NewsDetailState extends State<NewsDetail> {
       stream: bloc.itemWithComments,
       builder: (context, snapshot) {
         if (!snapshot.hasData || !snapshot.data!.containsKey(widget.itemId)) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: LoadingContainer());
         }
 
         final itemFuture = snapshot.data![widget.itemId];
@@ -38,7 +40,7 @@ class _NewsDetailState extends State<NewsDetail> {
           future: itemFuture,
           builder: (context, itemSnapshot) {
             if (!itemSnapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: LoadingContainer());
             }
 
             // Lancer la traduction du titre
@@ -60,10 +62,10 @@ class _NewsDetailState extends State<NewsDetail> {
   }
 
   Widget buildContent(
-    ItemModel item,
-    Map<int, Future<ItemModel?>> itemMap,
-    Translations t,
-  ) {
+      ItemModel item,
+      Map<int, Future<ItemModel?>> itemMap,
+      Translations t,
+      ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark
         ? const Color(0xFFF0F6FC)
@@ -112,7 +114,7 @@ class _NewsDetailState extends State<NewsDetail> {
                 Wrap(
                   spacing: 16,
                   children: [
-                    // Auteur cliquable remplaçant le _buildMeta précédent
+                    // Auteur cliquable
                     InkWell(
                       onTap: () {
                         Navigator.push(
@@ -160,7 +162,40 @@ class _NewsDetailState extends State<NewsDetail> {
                     ),
                   ],
                 ),
+
                 const SizedBox(height: 16),
+
+                // Bouton "Lire l'intégralité de l'article"
+                if (item.url != null)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ArticleWebView(
+                              url: item.url!,
+                              languageCode: t.getLanguageCode(),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.open_in_browser, size: 18),
+                      label: Text(t.get('read_full_article')),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: linkColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                const SizedBox(height: 16),
+
                 Divider(
                   color: isDark
                       ? const Color(0xFF30363D)

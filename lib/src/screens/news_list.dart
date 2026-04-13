@@ -4,6 +4,7 @@ import '../blocs/stories_bloc_provider.dart';
 import '../widgets/news_list_tile.dart';
 import '../theme/app_theme.dart';
 import '../l10n/app_translations.dart';
+import 'about_screen.dart';
 
 enum StoryType { top, newest, ask, show, jobs }
 
@@ -94,6 +95,14 @@ class _NewsListState extends State<NewsList> {
                 ],
               ),
               actions: [
+                IconButton(
+                  icon: const Icon(Icons.person_outline, size: 22),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AboutScreen()),
+                  ),
+                ),
+
                 IconButton(
                   icon: Text(
                     localeProvider.locale == AppLocale.fr ? 'FR' : 'EN',
