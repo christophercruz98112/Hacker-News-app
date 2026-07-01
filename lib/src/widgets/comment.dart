@@ -3,6 +3,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/item_model.dart';
 import '../l10n/app_translations.dart';
+import '../theme/app_colors.dart';
 
 class Comment extends StatefulWidget {
   final int? depth;
@@ -23,9 +24,21 @@ class Comment extends StatefulWidget {
 }
 
 class _CommentState extends State<Comment> {
-  bool _isExpanded = false;
-  bool _hasInit = false;
+  // collapse = masque texte + enfants (tap sur l'en-tête)
+  bool _collapsed = true;
+  // kidsExpanded = affiche les réponses enfants
+  bool _kidsExpanded = false;
+  bool _isTranslating = false;
   String? _translatedText;
+
+  // Chaque widget Comment est imbriqué dans le padding de son parent :
+  // l'indentation doit donc être un pas RELATIF par niveau, pas un cumul
+  // absolu, sinon les fils profonds sont poussés hors de l'écran.
+  static const double _indentStep = 12.0;
+  static const int _maxIndentDepth = 6;
+
+  static double _indentFor(int depth) =>
+      (depth == 0 || depth > _maxIndentDepth) ? 0.0 : _indentStep;
 
   static const List<Color> _depthColors = [
     Color(0xFFFF6600),
@@ -35,7 +48,7 @@ class _CommentState extends State<Comment> {
     Color(0xFFFF7B72),
     Color(0xFFFFA657),
     Color(0xFF79C0FF),
-    Color(0xFFA5D6FF),
+    Color(0xFFE8B4B8),
   ];
 
   @override
@@ -49,240 +62,343 @@ class _CommentState extends State<Comment> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.translations != widget.translations) {
       _translatedText = null;
+      _isTranslating = false;
       _translateText();
     }
   }
 
   Future<void> _translateText() async {
-    final item = widget.itemMap?[widget.itemId];
-    if (item != null) {
-      try {
-        final itemData = await item;
-        if (itemData != null && mounted) {
-          final translated = await widget.translations.translateText(
-            itemData.text,
-          );
-          if (mounted) {
-            setState(() {
-              _translatedText = translated;
-            });
-          }
+    if (_isTranslating) return;
+    final future = widget.itemMap?[widget.itemId];
+    if (future == null) return;
+    _isTranslating = true;
+    try {
+      final item = await future;
+      if (item != null && item.text.isNotEmpty && mounted) {
+        final translated =
+            await widget.translations.translateText(item.text);
+        if (mounted) {
+          setState(() {
+            _translatedText = translated;
+            _isTranslating = false;
+          });
         }
-      } catch (e) {
-        // Erreur de traduction, garder le texte original
       }
+    } catch (_) {
+      _isTranslating = false;
     }
-  }
-
-  void _initExpanded(ItemModel? item) {
-    if (item == null) return;
-    _isExpanded = (item.kids?.isEmpty ?? true);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.itemMap == null || !widget.itemMap!.containsKey(widget.itemId)) {
+    if (widget.itemMap == null ||
+        !widget.itemMap!.containsKey(widget.itemId)) {
       return const SizedBox.shrink();
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark
-        ? const Color(0xFFC9D1D9)
-        : const Color(0xFF1F2328);
-    final linkColor = isDark
-        ? const Color(0xFF58A6FF)
-        : const Color(0xFF1F6FEB);
-    final mutedColor = isDark ? Colors.grey[500]! : Colors.grey[600]!;
-
     return FutureBuilder<ItemModel?>(
       future: widget.itemMap![widget.itemId],
-      builder: (context, AsyncSnapshot<ItemModel?> snapshot) {
-        if (!snapshot.hasData) {
-          return Padding(
-            padding: EdgeInsets.only(left: (widget.depth ?? 0) * 20.0),
-            child: const SizedBox(
-              height: 60,
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            ),
-          );
-        }
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return _buildSkeleton(context);
 
         final item = snapshot.data!;
-        if (item.deleted || item.text.isEmpty) {
-          return const SizedBox.shrink();
-        }
+        if (item.deleted || item.text.isEmpty) return const SizedBox.shrink();
 
-        if (!_hasInit && snapshot.hasData) {
-          _hasInit = true;
-          _initExpanded(snapshot.data);
-        }
-
-        final depthColor =
-            _depthColors[(widget.depth ?? 0) % _depthColors.length];
+        final depth = widget.depth ?? 0;
+        final depthColor = _depthColors[depth % _depthColors.length];
         final kids = item.kids ?? [];
-        final t = widget.translations;
 
-        return AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
+        return _buildComment(context, item, depth, depthColor, kids);
+      },
+    );
+  }
+
+  Widget _buildSkeleton(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shimmer =
+        isDark ? const Color(0xFF30363D) : const Color(0xFFE1E4E8);
+    final indent = _indentFor(widget.depth ?? 0);
+
+    return Padding(
+      padding: EdgeInsets.only(left: indent, bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.only(left: 12),
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: shimmer, width: 2)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(
-                onTap: () => setState(() => _isExpanded = !_isExpanded),
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 200),
-                  opacity: _isExpanded ? 1 : 0.85,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: _isExpanded
-                          ? Colors.transparent
-                          : (isDark
-                                ? const Color(0xFF0D1117)
-                                : const Color(0xFFF6F8FA)),
-                      border: _isExpanded
-                          ? null
-                          : Border.all(
-                              color: depthColor.withOpacity(0.3),
-                              width: 1,
+              Row(children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                      color: shimmer, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 90,
+                  height: 11,
+                  decoration: BoxDecoration(
+                      color: shimmer,
+                      borderRadius: BorderRadius.circular(4)),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                height: 11,
+                decoration: BoxDecoration(
+                    color: shimmer,
+                    borderRadius: BorderRadius.circular(4)),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                width: 180,
+                height: 11,
+                decoration: BoxDecoration(
+                    color: shimmer,
+                    borderRadius: BorderRadius.circular(4)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildComment(
+    BuildContext context,
+    ItemModel item,
+    int depth,
+    Color depthColor,
+    List<int> kids,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = AppColors.textPrimary(isDark);
+    final mutedColor = AppColors.textMuted(isDark);
+    final linkColor = AppColors.link(isDark);
+    final t = widget.translations;
+    final indent = _indentFor(depth);
+    final initial = item.by.isNotEmpty
+        ? item.by[0].toUpperCase()
+        : '?';
+
+    return Padding(
+      padding: EdgeInsets.only(left: indent, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ─── Bloc commentaire ──────────────────────────────
+          Container(
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(color: depthColor, width: 2.5),
+              ),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => setState(() => _collapsed = !_collapsed),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // En-tête : avatar + nom + temps + chevron
+                      Row(
+                        children: [
+                          // Avatar
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: depthColor.withValues(alpha: 0.2),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                  color: depthColor.withValues(alpha: 0.5)),
                             ),
-                      borderRadius: _isExpanded
-                          ? null
-                          : BorderRadius.circular(8),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        left: (widget.depth ?? 0) * 14.0,
-                      ),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            left: BorderSide(
-                              color: depthColor.withOpacity(0.6),
-                              width: 2,
+                            child: Center(
+                              child: Text(
+                                initial,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: depthColor,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                          const SizedBox(width: 8),
+                          // Username
+                          Flexible(
+                            child: Text(
+                              item.by,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: depthColor,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text('•',
+                              style: TextStyle(
+                                  fontSize: 11, color: mutedColor)),
+                          const SizedBox(width: 6),
+                          Text(
+                            t.timeAgo(item.time ?? 0),
+                            style:
+                                TextStyle(fontSize: 11, color: mutedColor),
+                          ),
+                          const Spacer(),
+                          // Chevron collapse
+                          AnimatedRotation(
+                            turns: _collapsed ? 0.5 : 0,
+                            duration:
+                                const Duration(milliseconds: 200),
+                            child: Icon(
+                              Icons.keyboard_arrow_up,
+                              size: 18,
+                              color: mutedColor,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Corps : texte + footer (masqué si collapsed)
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeInOut,
+                        child: _collapsed
+                            ? const SizedBox(width: double.infinity, height: 0)
+                            : Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: depthColor.withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      item.by,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: depthColor,
+                                  const SizedBox(height: 6),
+                                  // Texte HTML
+                                  Html(
+                                    data: _translatedText ?? item.text,
+                                    style: {
+                                      "body": Style(
+                                        margin: Margins.zero,
+                                        padding: HtmlPaddings.zero,
+                                        fontSize: FontSize(14),
+                                        color: textColor,
+                                        lineHeight:
+                                            const LineHeight(1.55),
                                       ),
-                                    ),
+                                      "a": Style(
+                                        textDecoration:
+                                            TextDecoration.none,
+                                        color: linkColor,
+                                      ),
+                                      "p": Style(
+                                        margin: Margins.only(
+                                            bottom: 6),
+                                      ),
+                                    },
+                                    onLinkTap:
+                                        (url, attributes, element) async {
+                                      if (url != null &&
+                                          url.isNotEmpty) {
+                                        final uri = Uri.parse(url);
+                                        if (await canLaunchUrl(uri)) {
+                                          await launchUrl(uri,
+                                              mode: LaunchMode
+                                                  .externalApplication);
+                                        }
+                                      }
+                                    },
                                   ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    t.timeAgo(item.time ?? 0),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: mutedColor,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  if (kids.isNotEmpty)
-                                    AnimatedRotation(
-                                      turns: _isExpanded ? 0.25 : 0,
-                                      duration: const Duration(
-                                        milliseconds: 200,
+
+                                  // Footer : bouton voir réponses
+                                  if (kids.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    GestureDetector(
+                                      onTap: () => setState(() =>
+                                          _kidsExpanded =
+                                              !_kidsExpanded),
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.only(
+                                                top: 4, bottom: 2),
+                                        child: Row(
+                                          mainAxisSize:
+                                              MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              _kidsExpanded
+                                                  ? Icons
+                                                      .chat_bubble
+                                                  : Icons
+                                                      .chat_bubble_outline,
+                                              size: 13,
+                                              color: depthColor,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              '${kids.length} ${kids.length == 1 ? t.get('reply') : t.get('replies')}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight:
+                                                    FontWeight.w500,
+                                                color: depthColor,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            AnimatedRotation(
+                                              turns: _kidsExpanded
+                                                  ? 0.5
+                                                  : 0,
+                                              duration: const Duration(
+                                                  milliseconds: 200),
+                                              child: Icon(
+                                                Icons
+                                                    .keyboard_arrow_down,
+                                                size: 14,
+                                                color: depthColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      child: Icon(
-                                        Icons.keyboard_arrow_down,
-                                        size: 20,
-                                        color: depthColor,
-                                      ),
                                     ),
+                                  ],
                                 ],
                               ),
-                              const SizedBox(height: 8),
-                              if (_isExpanded) ...[
-                                Html(
-                                  data: _translatedText ?? item.text,
-                                  style: {
-                                    "body": Style(
-                                      margin: Margins.zero,
-                                      padding: HtmlPaddings.zero,
-                                      fontSize: FontSize(14),
-                                      color: textColor,
-                                      lineHeight: const LineHeight(1.5),
-                                    ),
-                                    "a": Style(
-                                      textDecoration: TextDecoration.none,
-                                      color: linkColor,
-                                    ),
-                                  },
-                                  onLinkTap: (url, attributes, element) async {
-                                    if (url != null && url.isNotEmpty) {
-                                      final uri = Uri.parse(url);
-                                      if (await canLaunchUrl(uri)) {
-                                        await launchUrl(
-                                          uri,
-                                          mode: LaunchMode.externalApplication,
-                                        );
-                                      }
-                                    }
-                                  },
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${kids.length} ${kids.length == 1 ? t.get('reply') : t.get('replies')}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: depthColor,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ] else ...[
-                                Text(
-                                  '${kids.length} ${kids.length == 1 ? t.get('reply') : t.get('replies')} ${t.get('replies_hidden')}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: depthColor.withOpacity(0.6),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                              const SizedBox(height: 8),
-                            ],
-                          ),
-                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
-              if (_isExpanded) ...[
-                const SizedBox(height: 4),
-                ...kids.map(
-                  (kidId) => Comment(
-                    itemId: kidId,
-                    itemMap: widget.itemMap,
-                    depth: (widget.depth ?? 0) + 1,
-                    translations: widget.translations,
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
-        );
-      },
+
+          // ─── Enfants ──────────────────────────────────────
+          if (!_collapsed && _kidsExpanded)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: kids
+                    .map((kidId) => Comment(
+                          key: ValueKey(kidId),
+                          itemId: kidId,
+                          itemMap: widget.itemMap,
+                          depth: (widget.depth ?? 0) + 1,
+                          translations: widget.translations,
+                        ))
+                    .toList(),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

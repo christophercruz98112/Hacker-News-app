@@ -5,79 +5,70 @@ import '../models/item_model.dart';
 import '../models/user_model.dart';
 
 class Repository {
-  List<Source> sources = <Source>[newsDbProvider, NewsApiProvider()];
+  final _api = NewsApiProvider();
 
-  List<Cache> caches = <Cache>[newsDbProvider];
+  // Essaie l'API, sauvegarde en DB, puis retombe sur la DB si hors-ligne.
+  Future<List<int>> fetchTopIds()  => _fetchIds('top',  () => _api.fetchTopIds());
+  Future<List<int>> fetchNewIds()  => _fetchIds('new',  () => _api.fetchNewIds());
+  Future<List<int>> fetchBestIds() => _fetchIds('best', () => _api.fetchBestIds());
+  Future<List<int>> fetchAskIds()  => _fetchIds('ask',  () => _api.fetchAskIds());
+  Future<List<int>> fetchShowIds() => _fetchIds('show', () => _api.fetchShowIds());
+  Future<List<int>> fetchJobIds()  => _fetchIds('job',  () => _api.fetchJobIds());
 
-  // Récupération des Top Stories
-  Future<List<int>> fetchTopIds() {
-    return sources[1].fetchTopIds();
-  }
-
-  // Nouvelles méthodes pour les autres catégories
-  Future<List<int>> fetchNewIds() {
-    return sources[1].fetchNewIds();
-  }
-
-  Future<List<int>> fetchBestIds() {
-    return sources[1].fetchBestIds();
-  }
-
-  Future<List<int>> fetchAskIds() {
-    return sources[1].fetchAskIds();
-  }
-
-  Future<List<int>> fetchShowIds() {
-    return sources[1].fetchShowIds();
-  }
-
-  Future<List<int>> fetchJobIds() {
-    return sources[1].fetchJobIds();
+  Future<List<int>> _fetchIds(
+      String feed, Future<List<int>> Function() fromApi) async {
+    try {
+      final ids = await fromApi();
+      // Sauvegarde en cache DB pour le mode hors-ligne
+      await newsDbProvider.saveFeedIds(feed, ids);
+      return ids;
+    } catch (_) {
+      // Réseau indisponible → retourne le cache local
+      final cached = await newsDbProvider.fetchFeedIds(feed);
+      return cached;
+    }
   }
 
   Future<UserModel?> fetchUser(String username) async {
-    return (sources[1] as NewsApiProvider).fetchUser(username);
+    try {
+      return await _api.fetchUser(username);
+    } catch (_) {
+      return null;
+    }
   }
 
   final Map<int, Future<ItemModel?>> _itemsFetching = {};
 
   Future<ItemModel?> fetchItem(int id) async {
-    if (_itemsFetching.containsKey(id)) {
-      return _itemsFetching[id];
-    }
+    if (_itemsFetching.containsKey(id)) return _itemsFetching[id];
 
-    final future = () async {
-      Source? source;
-      ItemModel? item;
-
-      for (source in sources) {
-        item = await source.fetchItem(id);
-        if (item != null) {
-          //print('item trouve $id dans source');
-
-          for (var cache in caches) {
-            cache.addItem(item);
-          }
-          break;
-        } else {
-          //print('item $id pas trouver dans source');
-        }
-      }
-      if (item == null) {
-        print('item $id pas trouver dans aucune source');
-      }
-      return item;
-    }();
-
+    final future = _doFetchItem(id);
     _itemsFetching[id] = future;
     return future;
   }
 
+  Future<ItemModel?> _doFetchItem(int id) async {
+    // 1. Essaie la DB (cache)
+    try {
+      final cached = await newsDbProvider.fetchItem(id);
+      if (cached != null) return cached;
+    } catch (_) {}
+
+    // 2. Essaie l'API
+    try {
+      final item = await _api.fetchItem(id);
+      if (item != null) {
+        await newsDbProvider.addItem(item);
+      }
+      return item;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> clearCache() async {
     _itemsFetching.clear();
-    for (var cache in caches) {
-      await cache.clear();
-    }
+    await newsDbProvider.clear();
   }
 }
 

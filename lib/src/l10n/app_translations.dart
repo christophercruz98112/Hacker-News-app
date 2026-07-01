@@ -74,22 +74,26 @@ class Translations {
       'about_title': 'À propos',
       'about_name': 'Séraphin KABORE',
       'about_role': 'Développeur Flutter & Full-Stack',
-      'about_location': '📍 Ouagadougou, Burkina Faso',
-      'about_section_title': '🧑‍💻 À propos',
-      'about_description': 'Passionné par la création d\'applications mobiles et web soignées. '
-          'Je construis des produits de A à Z — de l\'architecture backend '
-          'jusqu\'à l\'expérience utilisateur finale.\n\n'
-          'Cette app est un projet open source que j\'ai développé pour '
-          'rendre Hacker News accessible, rapide et agréable à lire, '
-          'y compris en français.',
-      'about_tech_stack': '🛠️ Stack technique',
-      'about_project': '📱 Ce projet',
+      'about_version': 'Version',
+      'about_description':
+          'Un lecteur Hacker News rapide et épuré, open source, '
+          'avec traduction française intégrée.',
+      'about_section_app': 'Application',
+      'about_section_dev': 'Développeur',
       'about_download_apk': 'Télécharger l\'APK',
-      'about_source_code': 'Code source — GitHub',
-      'about_license': 'Open source · MIT License',
-      'about_contact': '📬 Me contacter',
-      'about_github': 'GitHub — Sera3829',
-      'about_footer': 'Fait avec Flutter · Open Source',
+      'about_source_code': 'Code source',
+      'about_license': 'Licence',
+      'about_footer': 'Fait avec Flutter',
+      'offline_no_cache': 'Hors ligne · Aucun cache disponible\nTirez pour réessayer',
+      'search': 'Rechercher',
+      'search_hint': 'Chercher un article...',
+      'search_no_results': 'Aucun résultat',
+      'saved': 'Sauvegardés',
+      'no_saved': 'Aucun article sauvegardé',
+      'share': 'Partager',
+      'save': 'Sauvegarder',
+      'unsave': 'Retirer',
+      'about_email_copied': 'Adresse e-mail copiée',
     },
     AppLocale.en: {
       'app_title': 'HN News',
@@ -124,22 +128,26 @@ class Translations {
       'about_title': 'About',
       'about_name': 'Séraphin KABORE',
       'about_role': 'Flutter & Full-Stack Developer',
-      'about_location': '📍 Ouagadougou, Burkina Faso',
-      'about_section_title': '🧑‍💻 About',
-      'about_description': 'Passionate about crafting polished mobile and web applications. '
-          'I build products end‑to‑end — from backend architecture '
-          'to the final user experience.\n\n'
-          'This app is an open‑source project I developed to make '
-          'Hacker News accessible, fast, and enjoyable to read, '
-          'including in English.',
-      'about_tech_stack': '🛠️ Tech Stack',
-      'about_project': '📱 This Project',
+      'about_version': 'Version',
+      'about_description':
+          'A fast, clean, open-source Hacker News reader '
+          'with built-in translation.',
+      'about_section_app': 'App',
+      'about_section_dev': 'Developer',
       'about_download_apk': 'Download APK',
-      'about_source_code': 'Source code — GitHub',
-      'about_license': 'Open source · MIT License',
-      'about_contact': '📬 Contact me',
-      'about_github': 'GitHub — Sera3829',
-      'about_footer': 'Made with Flutter · Open Source',
+      'about_source_code': 'Source code',
+      'about_license': 'License',
+      'about_footer': 'Made with Flutter',
+      'offline_no_cache': 'Offline · No cache available\nPull to retry',
+      'search': 'Search',
+      'search_hint': 'Search articles...',
+      'search_no_results': 'No results',
+      'saved': 'Saved',
+      'no_saved': 'No saved articles',
+      'share': 'Share',
+      'save': 'Save',
+      'unsave': 'Remove',
+      'about_email_copied': 'Email address copied',
     },
   };
 

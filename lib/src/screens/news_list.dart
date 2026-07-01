@@ -3,8 +3,11 @@ import 'package:provider/provider.dart';
 import '../blocs/stories_bloc_provider.dart';
 import '../widgets/news_list_tile.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
 import '../l10n/app_translations.dart';
 import 'about_screen.dart';
+import 'search_screen.dart';
+import 'favorites_screen.dart';
 
 enum StoryType { top, newest, ask, show, jobs }
 
@@ -22,37 +25,23 @@ class _NewsListState extends State<NewsList> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchStories();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchStories());
   }
 
   void _fetchStories() {
     final bloc = StoriesProvider.of(context);
     switch (_storyTypes[_currentIndex]) {
-      case StoryType.top:
-        bloc.fetchTopIds();
-        break;
-      case StoryType.newest:
-        bloc.fetchNewIds();
-        break;
-      case StoryType.ask:
-        bloc.fetchAskIds();
-        break;
-      case StoryType.show:
-        bloc.fetchShowIds();
-        break;
-      case StoryType.jobs:
-        bloc.fetchJobIds();
-        break;
+      case StoryType.top:    bloc.fetchTopIds();  break;
+      case StoryType.newest: bloc.fetchNewIds();  break;
+      case StoryType.ask:    bloc.fetchAskIds();  break;
+      case StoryType.show:   bloc.fetchShowIds(); break;
+      case StoryType.jobs:   bloc.fetchJobIds();  break;
     }
   }
 
   void _onTabTapped(int index) {
     if (index != _currentIndex) {
-      setState(() {
-        _currentIndex = index;
-      });
+      setState(() => _currentIndex = index);
       _fetchStories();
     }
   }
@@ -67,7 +56,7 @@ class _NewsListState extends State<NewsList> {
 
     return Scaffold(
       body: RefreshIndicator(
-        color: const Color(0xFFFF6600),
+        color: AppColors.orange,
         onRefresh: () async {
           await bloc.clearCache();
           _fetchStories();
@@ -81,44 +70,80 @@ class _NewsListState extends State<NewsList> {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFF6600),
+                      color: AppColors.orange,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
-                      Icons.whatshot,
-                      color: Colors.white,
-                      size: 20,
+                    child: const Icon(Icons.whatshot, color: Colors.white, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      _getTitle(t),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Text(_getTitle(t)),
                 ],
               ),
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.person_outline, size: 22),
+                  icon: const Icon(Icons.search, size: 22),
                   onPressed: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const AboutScreen()),
+                    MaterialPageRoute(builder: (_) => const SearchScreen()),
                   ),
                 ),
-
                 IconButton(
-                  icon: Text(
-                    localeProvider.locale == AppLocale.fr ? 'FR' : 'EN',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                  icon: const Icon(Icons.bookmark_border, size: 22),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, size: 22),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  onSelected: (value) {
+                    if (value == 'locale') {
+                      localeProvider.toggleLocale();
+                    } else if (value == 'theme') {
+                      themeProvider.toggleTheme();
+                    } else if (value == 'about') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const AboutScreen()),
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'locale',
+                      child: Row(children: [
+                        const Icon(Icons.language, size: 20),
+                        const SizedBox(width: 12),
+                        Text(localeProvider.locale == AppLocale.fr
+                            ? 'English'
+                            : 'Français'),
+                      ]),
                     ),
-                  ),
-                  onPressed: () => localeProvider.toggleLocale(),
-                ),
-                IconButton(
-                  icon: Icon(
-                    isDark ? Icons.light_mode : Icons.dark_mode,
-                    size: 22,
-                  ),
-                  onPressed: () => themeProvider.toggleTheme(),
+                    PopupMenuItem(
+                      value: 'theme',
+                      child: Row(children: [
+                        Icon(isDark ? Icons.light_mode : Icons.dark_mode,
+                            size: 20),
+                        const SizedBox(width: 12),
+                        Text(isDark ? t.get('light_mode') : t.get('dark_mode')),
+                      ]),
+                    ),
+                    PopupMenuItem(
+                      value: 'about',
+                      child: Row(children: [
+                        const Icon(Icons.person_outline, size: 20),
+                        const SizedBox(width: 12),
+                        Text(t.get('about_title')),
+                      ]),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -127,20 +152,38 @@ class _NewsListState extends State<NewsList> {
               sliver: StreamBuilder<List<int>>(
                 stream: bloc.topIds,
                 builder: (context, snapshot) {
-                  if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  if (!snapshot.hasData) {
+                    return const SliverFillRemaining(
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  if (snapshot.data!.isEmpty) {
                     return SliverFillRemaining(
                       child: Center(
-                        child:
-                            snapshot.connectionState == ConnectionState.waiting
-                            ? const CircularProgressIndicator()
-                            : Text(t.get('loading')),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.wifi_off_rounded,
+                                size: 56,
+                                color: AppColors.textMuted(isDark)),
+                            const SizedBox(height: 16),
+                            Text(
+                              t.get('offline_no_cache'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppColors.textMuted(isDark),
+                                height: 1.6,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }
                   final ids = snapshot.data!;
                   return SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      return Padding(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => Padding(
                         padding: EdgeInsets.only(
                           bottom: index == ids.length - 1 ? 0 : 12,
                         ),
@@ -151,8 +194,9 @@ class _NewsListState extends State<NewsList> {
                           itemId: ids[index],
                           locale: localeProvider.locale,
                         ),
-                      );
-                    }, childCount: ids.length),
+                      ),
+                      childCount: ids.length,
+                    ),
                   );
                 },
               ),
@@ -160,37 +204,25 @@ class _NewsListState extends State<NewsList> {
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavBar(isDark),
+      bottomNavigationBar: _buildBottomNavBar(isDark, t),
     );
   }
 
   String _getTitle(Translations t) {
     switch (_storyTypes[_currentIndex]) {
-      case StoryType.top:
-        return t.get('top_news');
-      case StoryType.newest:
-        return t.get('newest');
-      case StoryType.ask:
-        return t.get('ask_hn');
-      case StoryType.show:
-        return t.get('show_hn');
-      case StoryType.jobs:
-        return t.get('jobs');
+      case StoryType.top:    return t.get('top_news');
+      case StoryType.newest: return t.get('newest');
+      case StoryType.ask:    return t.get('ask_hn');
+      case StoryType.show:   return t.get('show_hn');
+      case StoryType.jobs:   return t.get('jobs');
     }
   }
 
-  Widget _buildBottomNavBar(bool isDark) {
-    final t = context.read<LocaleProvider>().t;
-
+  Widget _buildBottomNavBar(bool isDark, Translations t) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161B22) : Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: isDark ? const Color(0xFF30363D) : const Color(0xFFD0D7DE),
-            width: 1,
-          ),
-        ),
+        color: AppColors.surface(isDark),
+        border: Border(top: BorderSide(color: AppColors.border(isDark))),
       ),
       child: SafeArea(
         child: Padding(
@@ -198,11 +230,11 @@ class _NewsListState extends State<NewsList> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildNavItem(0, Icons.trending_up, t.get('top_news'), isDark),
-              _buildNavItem(1, Icons.fiber_new, t.get('newest'), isDark),
-              _buildNavItem(2, Icons.help_outline, t.get('ask_hn'), isDark),
-              _buildNavItem(3, Icons.visibility, t.get('show_hn'), isDark),
-              _buildNavItem(4, Icons.work_outline, t.get('jobs'), isDark),
+              _buildNavItem(0, Icons.trending_up,  t.get('top_news'), isDark),
+              _buildNavItem(1, Icons.fiber_new,    t.get('newest'),   isDark),
+              _buildNavItem(2, Icons.help_outline, t.get('ask_hn'),   isDark),
+              _buildNavItem(3, Icons.visibility,   t.get('show_hn'),  isDark),
+              _buildNavItem(4, Icons.work_outline, t.get('jobs'),     isDark),
             ],
           ),
         ),
@@ -212,35 +244,29 @@ class _NewsListState extends State<NewsList> {
 
   Widget _buildNavItem(int index, IconData icon, String label, bool isDark) {
     final isSelected = _currentIndex == index;
-    final activeColor = const Color(0xFFFF6600);
-    final inactiveColor = isDark
-        ? const Color(0xFF8B949E)
-        : const Color(0xFF57606A);
-
     return InkWell(
       onTap: () => _onTabTapped(index),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? activeColor.withOpacity(0.1) : Colors.transparent,
+          color: isSelected
+              ? AppColors.orange.withValues(alpha: 0.1)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 24,
-              color: isSelected ? activeColor : inactiveColor,
-            ),
-            const SizedBox(height: 4),
+            Icon(icon, size: 22,
+                color: isSelected ? AppColors.orange : AppColors.textMuted(isDark)),
+            const SizedBox(height: 3),
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? activeColor : inactiveColor,
+                color: isSelected ? AppColors.orange : AppColors.textMuted(isDark),
               ),
             ),
           ],
