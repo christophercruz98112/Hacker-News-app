@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart' show Share;
 import '../models/item_model.dart';
 import '../blocs/stories_bloc_provider.dart';
+import '../blocs/favorites_provider.dart';
 import '../widgets/loading_container.dart';
 import '../l10n/app_translations.dart';
+import '../theme/app_colors.dart';
 
 class NewsListTile extends StatefulWidget {
   final int itemId;
@@ -17,6 +20,7 @@ class NewsListTile extends StatefulWidget {
 
 class _NewsListTileState extends State<NewsListTile> {
   String? _translatedTitle;
+  bool _isTranslating = false;
 
   @override
   void didUpdateWidget(NewsListTile oldWidget) {
@@ -24,6 +28,7 @@ class _NewsListTileState extends State<NewsListTile> {
     if (oldWidget.locale != widget.locale) {
       setState(() {
         _translatedTitle = null;
+        _isTranslating = false;
       });
     }
   }
@@ -62,13 +67,14 @@ class _NewsListTileState extends State<NewsListTile> {
               );
             }
 
-            // Relancer la traduction si la langue a changé
-            if (_translatedTitle == null) {
+            if (_translatedTitle == null && !_isTranslating) {
+              _isTranslating = true;
               final t = context.read<LocaleProvider>().t;
               t.translateText(itemSnapshot.data!.title).then((translated) {
                 if (mounted) {
                   setState(() {
                     _translatedTitle = translated;
+                    _isTranslating = false;
                   });
                 }
               });
@@ -83,17 +89,9 @@ class _NewsListTileState extends State<NewsListTile> {
 
   Widget buildTile(BuildContext context, ItemModel item) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark
-        ? const Color(0xFFF0F6FC)
-        : const Color(0xFF1F2328);
-    final mutedColor = isDark
-        ? const Color(0xFF8B949E)
-        : const Color(0xFF57606A);
-    final linkColor = isDark
-        ? const Color(0xFF58A6FF)
-        : const Color(0xFF1F6FEB);
-
     final t = context.read<LocaleProvider>().t;
+    final favorites = context.watch<FavoritesProvider>();
+    final isFav = favorites.isFavorite(item.id);
     final title = _translatedTitle ?? item.title;
 
     return Card(
@@ -101,40 +99,60 @@ class _NewsListTileState extends State<NewsListTile> {
         onTap: () => Navigator.pushNamed(context, '/${item.id}'),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
-                  height: 1.3,
-                ),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary(isDark),
+                        height: 1.3,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      isFav ? Icons.bookmark : Icons.bookmark_border,
+                      size: 20,
+                      color: isFav
+                          ? AppColors.orange
+                          : AppColors.textMuted(isDark),
+                    ),
+                    onPressed: () => favorites.toggle(item.id),
+                    tooltip: isFav ? t.get('unsave') : t.get('save'),
+                    padding: const EdgeInsets.fromLTRB(8, 0, 0, 0),
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
               ),
-              // Ajouter après le titre
               if (item.type == 'ask')
                 _buildBadge('Ask HN', const Color(0xFF7EE787))
               else if (item.type == 'show')
                 _buildBadge('Show HN', const Color(0xFF58A6FF))
               else if (item.type == 'job')
                 _buildBadge('Job', const Color(0xFFFFA657)),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               if (item.url != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: Row(
                     children: [
-                      Icon(Icons.link, size: 14, color: linkColor),
+                      Icon(Icons.link, size: 14, color: AppColors.link(isDark)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           _extractDomain(item.url!),
-                          style: TextStyle(fontSize: 12, color: linkColor),
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.link(isDark)),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -146,17 +164,24 @@ class _NewsListTileState extends State<NewsListTile> {
                   _buildStat(
                     Icons.arrow_upward,
                     '${item.score ?? 0}',
-                    const Color(0xFFFF6600),
-                    mutedColor,
+                    AppColors.orange,
+                    AppColors.textMuted(isDark),
                   ),
                   const SizedBox(width: 16),
                   _buildStat(
                     Icons.chat_bubble_outline,
                     '${item.descendants ?? 0} ${t.get('comments')}',
-                    mutedColor,
-                    mutedColor,
+                    AppColors.textMuted(isDark),
+                    AppColors.textMuted(isDark),
                   ),
                   const Spacer(),
+                  if (item.url != null)
+                    GestureDetector(
+                      onTap: () => Share.share(item.url!),
+                      child: Icon(Icons.share,
+                          size: 16, color: AppColors.textMuted(isDark)),
+                    ),
+                  const SizedBox(width: 10),
                   Icon(
                     Icons.access_time,
                     size: 14,
@@ -181,10 +206,10 @@ class _NewsListTileState extends State<NewsListTile> {
 
   Widget _buildBadge(String text, Color color) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(top: 6, bottom: 2),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
+        color: color.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: color),
       ),
@@ -229,9 +254,10 @@ class _NewsListTileState extends State<NewsListTile> {
   Color _getTimeAgoColor(int timestamp, bool isDark) {
     final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
     final diff = now - timestamp;
-    if (diff < 3600) return const Color(0xFFFF6600);
-    if (diff < 86400)
-      return isDark ? const Color(0xFFF0F6FC) : const Color(0xFF1F2328);
-    return isDark ? const Color(0xFF6E7681) : const Color(0xFF57606A);
+    if (diff < 3600) return AppColors.orange;
+    if (diff < 86400) {
+      return AppColors.textPrimary(isDark);
+    }
+    return AppColors.textMuted(isDark);
   }
 }

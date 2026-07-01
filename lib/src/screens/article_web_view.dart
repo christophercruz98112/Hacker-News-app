@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import '../widgets/web_loading_container.dart';
+import '../widgets/web_loading_container.dart' show ArticleSkeletonLoader;
 
 class ArticleWebView extends StatefulWidget {
   final String url;
@@ -62,14 +62,7 @@ class _ArticleWebViewState extends State<ArticleWebView> {
         children: [
           WebViewWidget(controller: controller),
           if (_isLoading)
-            Container(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF0D1117)
-                  : const Color(0xFFF6F8FA),
-              child: const WebLoadingContainer(
-                message: "Chargement de l'article…",
-              ),
-            ),
+            const Positioned.fill(child: ArticleSkeletonLoader()),
         ],
       ),
     );

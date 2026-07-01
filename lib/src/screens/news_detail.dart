@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart' show Share;
 import '../blocs/comments_provider.dart';
+import '../blocs/favorites_provider.dart';
 import '../models/item_model.dart';
 import '../widgets/comment.dart';
 import '../widgets/loading_container.dart';
 import '../l10n/app_translations.dart';
+import '../theme/app_colors.dart';
 import 'user_profile.dart';
 import 'article_web_view.dart';
 
@@ -18,6 +21,7 @@ class NewsDetail extends StatefulWidget {
 
 class _NewsDetailState extends State<NewsDetail> {
   String? _translatedTitle;
+  bool _isTranslating = false;
 
   @override
   Widget build(BuildContext context) {
@@ -43,12 +47,13 @@ class _NewsDetailState extends State<NewsDetail> {
               return const Center(child: LoadingContainer());
             }
 
-            // Lancer la traduction du titre
-            if (_translatedTitle == null) {
+            if (_translatedTitle == null && !_isTranslating) {
+              _isTranslating = true;
               t.translateText(itemSnapshot.data!.title).then((translated) {
                 if (mounted) {
                   setState(() {
                     _translatedTitle = translated;
+                    _isTranslating = false;
                   });
                 }
               });
@@ -62,24 +67,37 @@ class _NewsDetailState extends State<NewsDetail> {
   }
 
   Widget buildContent(
-      ItemModel item,
-      Map<int, Future<ItemModel?>> itemMap,
-      Translations t,
-      ) {
+    ItemModel item,
+    Map<int, Future<ItemModel?>> itemMap,
+    Translations t,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark
-        ? const Color(0xFFF0F6FC)
-        : const Color(0xFF1F2328);
-    final mutedColor = isDark
-        ? const Color(0xFF8B949E)
-        : const Color(0xFF57606A);
-    final linkColor = isDark
-        ? const Color(0xFF58A6FF)
-        : const Color(0xFF1F6FEB);
+    final favorites = context.watch<FavoritesProvider>();
+    final isFav = favorites.isFavorite(item.id);
 
     return CustomScrollView(
       slivers: [
-        SliverAppBar(floating: true, title: Text(t.get('story'))),
+        SliverAppBar(
+          floating: true,
+          title: Text(t.get('story')),
+          actions: [
+            if (item.url != null)
+              IconButton(
+                icon: const Icon(Icons.share, size: 22),
+                tooltip: t.get('share'),
+                onPressed: () => Share.share(item.url!),
+              ),
+            IconButton(
+              icon: Icon(
+                isFav ? Icons.bookmark : Icons.bookmark_border,
+                size: 22,
+                color: isFav ? AppColors.orange : null,
+              ),
+              tooltip: isFav ? t.get('unsave') : t.get('save'),
+              onPressed: () => favorites.toggle(item.id),
+            ),
+          ],
+        ),
         SliverToBoxAdapter(
           child: Container(
             margin: const EdgeInsets.all(16),
@@ -91,7 +109,7 @@ class _NewsDetailState extends State<NewsDetail> {
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: textColor,
+                    color: AppColors.textPrimary(isDark),
                     height: 1.3,
                   ),
                 ),
@@ -99,12 +117,13 @@ class _NewsDetailState extends State<NewsDetail> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(Icons.link, size: 14, color: linkColor),
+                      Icon(Icons.link, size: 14, color: AppColors.link(isDark)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           _extractDomain(item.url!),
-                          style: TextStyle(fontSize: 12, color: linkColor),
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.link(isDark)),
                         ),
                       ),
                     ],
@@ -114,7 +133,6 @@ class _NewsDetailState extends State<NewsDetail> {
                 Wrap(
                   spacing: 16,
                   children: [
-                    // Auteur cliquable
                     InkWell(
                       onTap: () {
                         Navigator.push(
@@ -131,14 +149,14 @@ class _NewsDetailState extends State<NewsDetail> {
                           Icon(
                             Icons.person_outline,
                             size: 16,
-                            color: mutedColor,
+                            color: AppColors.textMuted(isDark),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             item.by,
                             style: TextStyle(
                               fontSize: 13,
-                              color: mutedColor,
+                              color: AppColors.textMuted(isDark),
                               decoration: TextDecoration.underline,
                             ),
                           ),
@@ -148,24 +166,23 @@ class _NewsDetailState extends State<NewsDetail> {
                     _buildMeta(
                       Icons.access_time,
                       t.timeAgo(item.time ?? 0),
-                      mutedColor,
+                      AppColors.textMuted(isDark),
                     ),
                     _buildMeta(
                       Icons.arrow_upward,
                       '${item.score ?? 0} ${t.get('points')}',
-                      mutedColor,
+                      AppColors.textMuted(isDark),
                     ),
                     _buildMeta(
                       Icons.chat_bubble_outline,
                       '${item.descendants ?? 0} ${t.get('comments')}',
-                      mutedColor,
+                      AppColors.textMuted(isDark),
                     ),
                   ],
                 ),
 
                 const SizedBox(height: 16),
 
-                // Bouton "Lire l'intégralité de l'article"
                 if (item.url != null)
                   SizedBox(
                     width: double.infinity,
@@ -184,7 +201,7 @@ class _NewsDetailState extends State<NewsDetail> {
                       icon: const Icon(Icons.open_in_browser, size: 18),
                       label: Text(t.get('read_full_article')),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: linkColor,
+                        backgroundColor: AppColors.link(isDark),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
@@ -196,18 +213,14 @@ class _NewsDetailState extends State<NewsDetail> {
 
                 const SizedBox(height: 16),
 
-                Divider(
-                  color: isDark
-                      ? const Color(0xFF30363D)
-                      : const Color(0xFFD0D7DE),
-                ),
+                Divider(color: AppColors.border(isDark)),
                 const SizedBox(height: 16),
                 Text(
                   t.get('discussion'),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: textColor,
+                    color: AppColors.textPrimary(isDark),
                   ),
                 ),
                 const SizedBox(height: 16),

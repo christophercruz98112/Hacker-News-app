@@ -4,6 +4,7 @@ import 'screens/news_list.dart';
 import 'blocs/stories_bloc_provider.dart';
 import 'screens/news_detail.dart';
 import 'blocs/comments_provider.dart';
+import 'blocs/favorites_provider.dart';
 import 'theme/app_theme.dart';
 import 'l10n/app_translations.dart';
 
@@ -16,6 +17,9 @@ class App extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AppThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
+        ChangeNotifierProvider(
+          create: (_) => FavoritesProvider()..load(),
+        ),
       ],
       child: Consumer2<AppThemeProvider, LocaleProvider>(
         builder: (context, themeProvider, localeProvider, child) {
@@ -42,7 +46,7 @@ class App extends StatelessWidget {
       return MaterialPageRoute(
         builder: (context) {
           final storiesBloc = StoriesProvider.of(context);
-          storiesBloc.fetchTopIds;
+          storiesBloc.fetchTopIds();
           return const NewsList();
         },
       );

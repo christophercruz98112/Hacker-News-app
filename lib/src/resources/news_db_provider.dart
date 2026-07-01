@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
@@ -12,32 +13,14 @@ class NewsDbProvider implements Source, Cache {
     init();
   }
 
-  @override
-  Future<List<int>> fetchTopIds() async => [];
-
-  @override
-  Future<List<int>> fetchNewIds() async => [];
-
-  @override
-  Future<List<int>> fetchBestIds() async => [];
-
-  @override
-  Future<List<int>> fetchAskIds() async => [];
-
-  @override
-  Future<List<int>> fetchShowIds() async => [];
-
-  @override
-  Future<List<int>> fetchJobIds() async => [];
-
   Future<void> init() async {
     Directory documentsDirectory = await getApplicationDocumentsDirectory();
     final path = join(documentsDirectory.path, "hacker_items.db");
     db = await openDatabase(
       path,
-      version: 1,
-      onCreate: (Database newDb, int version) {
-        newDb.execute("""
+      version: 3,
+      onCreate: (Database newDb, int version) async {
+        await newDb.execute("""
           CREATE TABLE hacker_Items (
             id INTEGER PRIMARY KEY,
             type TEXT,
@@ -56,9 +39,43 @@ class NewsDbProvider implements Source, Cache {
             descendants INTEGER
           )
         """);
+        await newDb.execute("""
+          CREATE TABLE favorites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER UNIQUE NOT NULL
+          )
+        """);
+        await newDb.execute("""
+          CREATE TABLE feed_cache (
+            feed TEXT PRIMARY KEY,
+            ids TEXT NOT NULL,
+            cached_at INTEGER NOT NULL
+          )
+        """);
+      },
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute("""
+            CREATE TABLE IF NOT EXISTS favorites (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              item_id INTEGER UNIQUE NOT NULL
+            )
+          """);
+        }
+        if (oldVersion < 3) {
+          await db.execute("""
+            CREATE TABLE IF NOT EXISTS feed_cache (
+              feed TEXT PRIMARY KEY,
+              ids TEXT NOT NULL,
+              cached_at INTEGER NOT NULL
+            )
+          """);
+        }
       },
     );
   }
+
+  // ── Items ────────────────────────────────────────────────────────────────
 
   @override
   Future<ItemModel?> fetchItem(int id) async {
@@ -69,9 +86,7 @@ class NewsDbProvider implements Source, Cache {
       where: "id = ?",
       whereArgs: [id],
     );
-    if (maps.isNotEmpty) {
-      return ItemModel.fromDb(maps.first);
-    }
+    if (maps.isNotEmpty) return ItemModel.fromDb(maps.first);
     return null;
   }
 
@@ -88,7 +103,70 @@ class NewsDbProvider implements Source, Cache {
   @override
   Future<int> clear() async {
     if (db == null) return 0;
+    await db!.delete("feed_cache");
     return db!.delete("hacker_Items");
+  }
+
+  // ── Feed ID cache ────────────────────────────────────────────────────────
+
+  Future<List<int>> fetchFeedIds(String feed) async {
+    if (db == null) await init();
+    final maps = await db!.query(
+      "feed_cache",
+      columns: ['ids'],
+      where: "feed = ?",
+      whereArgs: [feed],
+    );
+    if (maps.isEmpty) return [];
+    return List<int>.from(jsonDecode(maps.first['ids'] as String));
+  }
+
+  Future<void> saveFeedIds(String feed, List<int> ids) async {
+    if (db == null) await init();
+    await db!.insert(
+      "feed_cache",
+      {
+        'feed': feed,
+        'ids': jsonEncode(ids),
+        'cached_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  @override
+  Future<List<int>> fetchTopIds()  => fetchFeedIds('top');
+  @override
+  Future<List<int>> fetchNewIds()  => fetchFeedIds('new');
+  @override
+  Future<List<int>> fetchBestIds() => fetchFeedIds('best');
+  @override
+  Future<List<int>> fetchAskIds()  => fetchFeedIds('ask');
+  @override
+  Future<List<int>> fetchShowIds() => fetchFeedIds('show');
+  @override
+  Future<List<int>> fetchJobIds()  => fetchFeedIds('job');
+
+  // ── Favorites ────────────────────────────────────────────────────────────
+
+  Future<Set<int>> getFavoriteIds() async {
+    if (db == null) await init();
+    final rows = await db!.query("favorites", columns: ["item_id"]);
+    return rows.map((r) => r["item_id"] as int).toSet();
+  }
+
+  Future<void> addFavorite(int itemId) async {
+    if (db == null) await init();
+    await db!.insert(
+      "favorites",
+      {"item_id": itemId},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  Future<void> removeFavorite(int itemId) async {
+    if (db == null) await init();
+    await db!.delete("favorites", where: "item_id = ?", whereArgs: [itemId]);
   }
 }
 
