@@ -14,7 +14,8 @@ class AboutScreen extends StatelessWidget {
   static const _githubRepo = 'https://github.com/Sera3829/Hacker-News-app';
   static const _linkedin =
       'https://www.linkedin.com/in/s%C3%A9raphin-kabore-010b41291/';
-  static const _apk = 'http://bit.ly/3NZkdbr';
+  static const _apk =
+      'https://github.com/Sera3829/Hacker-News-app/releases/download/v1.1/Hacker.News.apk';
 
   Future<void> _launch(String url) async {
     final uri = Uri.parse(url);
