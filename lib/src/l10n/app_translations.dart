@@ -42,7 +42,7 @@ class Translations {
 
   static const Map<AppLocale, Map<String, String>> _translations = {
     AppLocale.fr: {
-      'app_title': 'Actualités HN',
+      'app_title': 'Hacker News',
       'loading': 'Chargement...',
       'refresh': 'Actualiser',
       'top_news': 'Tendances',
@@ -96,7 +96,7 @@ class Translations {
       'about_email_copied': 'Adresse e-mail copiée',
     },
     AppLocale.en: {
-      'app_title': 'HN News',
+      'app_title': 'Hacker News',
       'loading': 'Loading...',
       'refresh': 'Refresh',
       'top_news': 'Top News',

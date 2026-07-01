@@ -8,7 +8,7 @@ import '../theme/app_colors.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static const _version = '1.0.0';
+  static const _version = '1.1.0';
   static const _email = '70382983b@gmail.com';
   static const _github = 'https://github.com/Sera3829';
   static const _githubRepo = 'https://github.com/Sera3829/Hacker-News-app';
