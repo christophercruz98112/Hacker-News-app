@@ -43,7 +43,12 @@ The app was built from scratch by [Séraphin KABORE](https://github.com/Sera3829
 
 ## 📱 Screenshots
 
-> _Coming soon — feel free to open a PR with screenshots!_
+<p align="center">
+  <img src="docs/screenshots/feed.jpg" width="200" alt="Top News feed">
+  <img src="docs/screenshots/detail.jpg" width="200" alt="Story detail with comments">
+  <img src="docs/screenshots/article.jpg" width="200" alt="In-app article browser">
+  <img src="docs/screenshots/search.jpg" width="200" alt="Search screen">
+</p>
 
 ---
 
