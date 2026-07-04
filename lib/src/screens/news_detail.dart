@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_html/flutter_html.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart' show Share;
+import 'package:url_launcher/url_launcher.dart';
 import '../blocs/comments_provider.dart';
 import '../blocs/favorites_provider.dart';
 import '../models/item_model.dart';
@@ -22,6 +24,8 @@ class NewsDetail extends StatefulWidget {
 class _NewsDetailState extends State<NewsDetail> {
   String? _translatedTitle;
   bool _isTranslating = false;
+  String? _translatedText;
+  bool _isTranslatingText = false;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +58,21 @@ class _NewsDetailState extends State<NewsDetail> {
                   setState(() {
                     _translatedTitle = translated;
                     _isTranslating = false;
+                  });
+                }
+              });
+            }
+
+            final bodyText = itemSnapshot.data!.text;
+            if (bodyText.isNotEmpty &&
+                _translatedText == null &&
+                !_isTranslatingText) {
+              _isTranslatingText = true;
+              t.translateText(bodyText).then((translated) {
+                if (mounted) {
+                  setState(() {
+                    _translatedText = translated;
+                    _isTranslatingText = false;
                   });
                 }
               });
@@ -181,6 +200,11 @@ class _NewsDetailState extends State<NewsDetail> {
                   ],
                 ),
 
+                if (item.text.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _buildBodyText(item, isDark),
+                ],
+
                 const SizedBox(height: 16),
 
                 if (item.url != null)
@@ -194,12 +218,22 @@ class _NewsDetailState extends State<NewsDetail> {
                             builder: (_) => ArticleWebView(
                               url: item.url!,
                               languageCode: t.getLanguageCode(),
+                              // Une candidature est un flux interactif : on ne
+                              // passe pas par le proxy de traduction qui le casse.
+                              translate: item.type != 'job',
                             ),
                           ),
                         );
                       },
-                      icon: const Icon(Icons.open_in_browser, size: 18),
-                      label: Text(t.get('read_full_article')),
+                      icon: Icon(
+                        item.type == 'job'
+                            ? Icons.open_in_new
+                            : Icons.open_in_browser,
+                        size: 18,
+                      ),
+                      label: Text(item.type == 'job'
+                          ? t.get('view_job')
+                          : t.get('read_full_article')),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.link(isDark),
                         foregroundColor: Colors.white,
@@ -211,19 +245,22 @@ class _NewsDetailState extends State<NewsDetail> {
                     ),
                   ),
 
-                const SizedBox(height: 16),
-
-                Divider(color: AppColors.border(isDark)),
-                const SizedBox(height: 16),
-                Text(
-                  t.get('discussion'),
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary(isDark),
+                // Les jobs n'ont pas de fil de discussion — on masque la
+                // section "Discussion" vide qui laissait croire à un bug.
+                if (item.type != 'job') ...[
+                  const SizedBox(height: 16),
+                  Divider(color: AppColors.border(isDark)),
+                  const SizedBox(height: 16),
+                  Text(
+                    t.get('discussion'),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary(isDark),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+                ],
               ],
             ),
           ),
@@ -245,6 +282,44 @@ class _NewsDetailState extends State<NewsDetail> {
         const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
       ],
     );
+  }
+
+  Widget _buildBodyText(ItemModel item, bool isDark) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface(isDark),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border(isDark)),
+      ),
+      child: Html(
+        data: _translatedText ?? item.text,
+        style: {
+          "body": Style(
+            margin: Margins.zero,
+            padding: HtmlPaddings.zero,
+            fontSize: FontSize(15),
+            color: AppColors.textPrimary(isDark),
+            lineHeight: const LineHeight(1.55),
+          ),
+          "a": Style(
+            textDecoration: TextDecoration.underline,
+            color: AppColors.link(isDark),
+          ),
+          "p": Style(margin: Margins.only(bottom: 10)),
+        },
+        onLinkTap: (url, attributes, element) => _launchUrl(url),
+      ),
+    );
+  }
+
+  Future<void> _launchUrl(String? url) async {
+    if (url == null || url.isEmpty) return;
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   Widget _buildMeta(IconData icon, String text, Color color) {

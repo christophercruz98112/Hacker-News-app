@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../widgets/web_loading_container.dart' show ArticleSkeletonLoader;
 
@@ -6,10 +7,16 @@ class ArticleWebView extends StatefulWidget {
   final String url;
   final String languageCode;
 
+  /// Route la page par Google Translate quand la langue est le français.
+  /// À désactiver pour les pages interactives (candidatures, logins, OAuth…)
+  /// que le proxy translate.goog casse via CORS.
+  final bool translate;
+
   const ArticleWebView({
     super.key,
     required this.url,
     required this.languageCode,
+    this.translate = true,
   });
 
   @override
@@ -24,7 +31,7 @@ class _ArticleWebViewState extends State<ArticleWebView> {
   void initState() {
     super.initState();
 
-    final translatedUrl = _buildTranslatedUrl(
+    final targetUrl = _buildTranslatedUrl(
       widget.url,
       widget.languageCode,
     );
@@ -44,20 +51,36 @@ class _ArticleWebViewState extends State<ArticleWebView> {
           },
         ),
       )
-      ..loadRequest(Uri.parse(translatedUrl));
+      ..loadRequest(Uri.parse(targetUrl));
   }
 
   String _buildTranslatedUrl(String url, String lang) {
-    if (lang == 'fr') {
+    if (widget.translate && lang == 'fr') {
       return "https://translate.google.com/translate?sl=en&tl=fr&u=${Uri.encodeComponent(url)}";
     }
     return url;
   }
 
+  Future<void> _openExternally() async {
+    final uri = Uri.parse(widget.url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Article")),
+      appBar: AppBar(
+        title: const Text("Article"),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.open_in_new, size: 22),
+            tooltip: 'Ouvrir dans le navigateur',
+            onPressed: _openExternally,
+          ),
+        ],
+      ),
       body: Stack(
         children: [
           WebViewWidget(controller: controller),

@@ -3,6 +3,15 @@ import 'package:html_unescape/html_unescape.dart';
 
 final unescape = HtmlUnescape();
 
+// L'API HN renvoie parfois url = "" (chaine vide) pour les offres d'emploi
+// dont le contenu est dans le champ `text`. On normalise en null pour que
+// les tests `url != null` restent fiables.
+String? _cleanUrl(dynamic value) {
+  final url = value as String?;
+  if (url == null || url.trim().isEmpty) return null;
+  return url;
+}
+
 class ItemModel{
   final int id;
   final bool deleted;
@@ -31,7 +40,7 @@ class ItemModel{
         parent = parsedJson['parent'],
         poll = parsedJson['poll'],
         kids = (parsedJson['kids'] as List<dynamic>?) ?.map((e) => e as int).toList(),
-        url = parsedJson['url'],
+        url = _cleanUrl(parsedJson['url']),
         score = parsedJson['score'],
         title = unescape.convert(parsedJson['title'] as String? ?? 'No title'),
 
@@ -49,7 +58,7 @@ class ItemModel{
         parent = parsedJson['parent'],
         poll = parsedJson['poll'],
         kids = parsedJson['kids'] != null ? List<int>.from(jsonDecode(parsedJson['kids'])) : [],
-        url = parsedJson['url'],
+        url = _cleanUrl(parsedJson['url']),
         score = parsedJson['score'],
         title = parsedJson['title'] ?? '',
         parts = parsedJson['parts'] != null ? List<int>.from(jsonDecode(parsedJson['parts'])) : [],
