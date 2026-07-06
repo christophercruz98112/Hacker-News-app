@@ -1,4 +1,4 @@
-package com.example.hacker
+package dev.serakabore.hackernews
 
 import io.flutter.embedding.android.FlutterActivity
 
