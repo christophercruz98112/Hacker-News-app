@@ -28,14 +28,14 @@ class _NewsListState extends State<NewsList> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _fetchStories());
   }
 
-  void _fetchStories() {
+  Future<void> _fetchStories({bool refresh = false}) {
     final bloc = StoriesProvider.of(context);
     switch (_storyTypes[_currentIndex]) {
-      case StoryType.top:    bloc.fetchTopIds();  break;
-      case StoryType.newest: bloc.fetchNewIds();  break;
-      case StoryType.ask:    bloc.fetchAskIds();  break;
-      case StoryType.show:   bloc.fetchShowIds(); break;
-      case StoryType.jobs:   bloc.fetchJobIds();  break;
+      case StoryType.top:    return bloc.fetchTopIds(refresh: refresh);
+      case StoryType.newest: return bloc.fetchNewIds(refresh: refresh);
+      case StoryType.ask:    return bloc.fetchAskIds(refresh: refresh);
+      case StoryType.show:   return bloc.fetchShowIds(refresh: refresh);
+      case StoryType.jobs:   return bloc.fetchJobIds(refresh: refresh);
     }
   }
 
@@ -57,10 +57,9 @@ class _NewsListState extends State<NewsList> {
     return Scaffold(
       body: RefreshIndicator(
         color: AppColors.orange,
-        onRefresh: () async {
-          await bloc.clearCache();
-          _fetchStories();
-        },
+        // L'invalidation du cache est faite par le repository, uniquement
+        // si l'API répond : hors-ligne, le cache local reste utilisable.
+        onRefresh: () => _fetchStories(refresh: true),
         child: CustomScrollView(
           slivers: [
             SliverAppBar(

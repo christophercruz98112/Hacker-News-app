@@ -19,62 +19,27 @@ class StoriesBloc {
     _itemsFetcher.stream.transform(_itemsTransformer()).pipe(_itemsOutput);
   }
 
-  Future<void> fetchTopIds() async {
-    try {
-      final ids = await _repository.fetchTopIds();
-      _topIds.sink.add(ids);
-      unawaited(_prefetch(ids));
-    } catch (_) {
-      _topIds.sink.add([]);
-    }
-  }
+  Future<void> fetchTopIds({bool refresh = false}) =>
+      _emitIds(() => _repository.fetchTopIds(refresh: refresh));
+  Future<void> fetchNewIds({bool refresh = false}) =>
+      _emitIds(() => _repository.fetchNewIds(refresh: refresh));
+  Future<void> fetchBestIds({bool refresh = false}) =>
+      _emitIds(() => _repository.fetchBestIds(refresh: refresh));
+  Future<void> fetchAskIds({bool refresh = false}) =>
+      _emitIds(() => _repository.fetchAskIds(refresh: refresh));
+  Future<void> fetchShowIds({bool refresh = false}) =>
+      _emitIds(() => _repository.fetchShowIds(refresh: refresh));
+  Future<void> fetchJobIds({bool refresh = false}) =>
+      _emitIds(() => _repository.fetchJobIds(refresh: refresh));
 
-  Future<void> fetchNewIds() async {
+  Future<void> _emitIds(Future<List<int>> Function() fetch) async {
     try {
-      final ids = await _repository.fetchNewIds();
+      final ids = await fetch();
+      if (_disposed) return;
       _topIds.sink.add(ids);
       unawaited(_prefetch(ids));
     } catch (_) {
-      _topIds.sink.add([]);
-    }
-  }
-
-  Future<void> fetchBestIds() async {
-    try {
-      final ids = await _repository.fetchBestIds();
-      _topIds.sink.add(ids);
-      unawaited(_prefetch(ids));
-    } catch (_) {
-      _topIds.sink.add([]);
-    }
-  }
-
-  Future<void> fetchAskIds() async {
-    try {
-      final ids = await _repository.fetchAskIds();
-      _topIds.sink.add(ids);
-      unawaited(_prefetch(ids));
-    } catch (_) {
-      _topIds.sink.add([]);
-    }
-  }
-
-  Future<void> fetchShowIds() async {
-    try {
-      final ids = await _repository.fetchShowIds();
-      _topIds.sink.add(ids);
-      unawaited(_prefetch(ids));
-    } catch (_) {
-      _topIds.sink.add([]);
-    }
-  }
-
-  Future<void> fetchJobIds() async {
-    try {
-      final ids = await _repository.fetchJobIds();
-      _topIds.sink.add(ids);
-      unawaited(_prefetch(ids));
-    } catch (_) {
+      if (_disposed) return;
       _topIds.sink.add([]);
     }
   }
@@ -93,15 +58,6 @@ class StoriesBloc {
       );
       await Future.delayed(const Duration(milliseconds: 150));
     }
-  }
-
-  Future<void> clearCache() async {
-    return _repository.clearCache();
-  }
-
-  Future<void> fetchTopStories() async {
-    _topIds.sink.add([]);
-    await _repository.clearCache();
   }
 
   ScanStreamTransformer<int, Map<int, Future<ItemModel?>>> _itemsTransformer() {

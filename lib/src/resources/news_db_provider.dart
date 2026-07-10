@@ -107,6 +107,13 @@ class NewsDbProvider implements Source, Cache {
     return db!.delete("hacker_Items");
   }
 
+  // Invalide seulement les items (scores, compteurs...) en gardant les
+  // listes d'ids : le fallback hors-ligne reste intact.
+  Future<int> clearItems() async {
+    if (db == null) await init();
+    return db!.delete("hacker_Items");
+  }
+
   // ── Feed ID cache ────────────────────────────────────────────────────────
 
   Future<List<int>> fetchFeedIds(String feed) async {
