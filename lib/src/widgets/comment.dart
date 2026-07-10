@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../blocs/comments_provider.dart';
 import '../models/item_model.dart';
 import '../l10n/app_translations.dart';
 import '../theme/app_colors.dart';
@@ -52,37 +53,27 @@ class _CommentState extends State<Comment> {
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _translateText();
-  }
-
-  @override
   void didUpdateWidget(Comment oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.translations != widget.translations) {
       _translatedText = null;
       _isTranslating = false;
-      _translateText();
     }
   }
 
-  Future<void> _translateText() async {
-    if (_isTranslating) return;
-    final future = widget.itemMap?[widget.itemId];
-    if (future == null) return;
+  // Déclenchée depuis le FutureBuilder une fois l'item disponible : au
+  // premier build, le fetch de l'item vient peut-être seulement d'être
+  // demandé au bloc.
+  Future<void> _translateText(ItemModel item) async {
+    if (_isTranslating || item.text.isEmpty) return;
     _isTranslating = true;
     try {
-      final item = await future;
-      if (item != null && item.text.isNotEmpty && mounted) {
-        final translated =
-            await widget.translations.translateText(item.text);
-        if (mounted) {
-          setState(() {
-            _translatedText = translated;
-            _isTranslating = false;
-          });
-        }
+      final translated = await widget.translations.translateText(item.text);
+      if (mounted) {
+        setState(() {
+          _translatedText = translated;
+          _isTranslating = false;
+        });
       }
     } catch (_) {
       _isTranslating = false;
@@ -91,18 +82,28 @@ class _CommentState extends State<Comment> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.itemMap == null ||
-        !widget.itemMap!.containsKey(widget.itemId)) {
-      return const SizedBox.shrink();
+    final itemMap = widget.itemMap;
+    if (itemMap == null) return const SizedBox.shrink();
+
+    final future = itemMap[widget.itemId];
+    if (future == null) {
+      // Chargement paresseux : l'item n'a pas encore été demandé (il vient
+      // d'entrer à l'écran ou son parent vient d'être déplié).
+      CommentsProvider.of(context).fetchItemWithComments(widget.itemId);
+      return _buildSkeleton(context);
     }
 
     return FutureBuilder<ItemModel?>(
-      future: widget.itemMap![widget.itemId],
+      future: future,
       builder: (context, snapshot) {
         if (!snapshot.hasData) return _buildSkeleton(context);
 
         final item = snapshot.data!;
         if (item.deleted || item.text.isEmpty) return const SizedBox.shrink();
+
+        if (_translatedText == null && !_isTranslating) {
+          _translateText(item);
+        }
 
         final depth = widget.depth ?? 0;
         final depthColor = _depthColors[depth % _depthColors.length];

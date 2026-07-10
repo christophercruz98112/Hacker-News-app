@@ -1,43 +1,49 @@
-import 'dart:async';
 import 'package:rxdart/rxdart.dart';
 import '../models/item_model.dart';
 import '../resources/repository.dart';
 
-class CommentsBloc{
+class CommentsBloc {
   final _repository = Repository();
   final _commentsFetcher = PublishSubject<int>();
-  final _commentsOutput = BehaviorSubject<Map<int,Future<ItemModel?>>>();
+  final _commentsOutput = BehaviorSubject<Map<int, Future<ItemModel?>>>();
+  bool _disposed = false;
 
   // Stream
-  Stream<Map<int,Future<ItemModel?>>> get itemWithComments => _commentsOutput.stream;
-
-  // Sink
-  Function(int) get fetchItemWithComments => _commentsFetcher.sink.add;
+  Stream<Map<int, Future<ItemModel?>>> get itemWithComments =>
+      _commentsOutput.stream;
 
   CommentsBloc() {
-    _commentsFetcher.stream.transform(_commentsTransformer()).pipe(
-        _commentsOutput);
+    _commentsFetcher.stream
+        .transform(_commentsTransformer())
+        .pipe(_commentsOutput);
   }
 
-  _commentsTransformer(){
-    return ScanStreamTransformer<int, Map<int, Future<ItemModel?>>>(
-  (cache, int id, index){
-      cache[id] = _repository.fetchItem(id);
-      cache[id]!.then((ItemModel? item){
-        final kids = item?.kids;
-        if (kids != null){
-          for (var kidId in kids){
-            fetchItemWithComments(kidId);
-          }
-        }
-      });
-      return cache;
-    },
-    <int, Future<ItemModel?>>{},
+  // Charge uniquement l'item demandé. Les réponses (kids) sont demandées
+  // par les widgets Comment au moment où elles deviennent visibles :
+  // un thread de 1500 commentaires ne déclenche plus 1500 requêtes
+  // à l'ouverture du détail.
+  void fetchItemWithComments(int id) {
+    if (_disposed) return;
+    _commentsFetcher.sink.add(id);
+  }
+
+  ScanStreamTransformer<int, Map<int, Future<ItemModel?>>>
+      _commentsTransformer() {
+    return ScanStreamTransformer(
+      (Map<int, Future<ItemModel?>> cache, int id, int index) {
+        if (cache.containsKey(id)) return cache;
+        // Copie : les StreamBuilder comparent les émissions par référence,
+        // muter la map en place masquait des mises à jour.
+        final next = Map<int, Future<ItemModel?>>.from(cache);
+        next[id] = _repository.fetchItem(id);
+        return next;
+      },
+      <int, Future<ItemModel?>>{},
     );
   }
 
-  void dispose(){
+  void dispose() {
+    _disposed = true;
     _commentsFetcher.close();
     _commentsOutput.close();
   }
