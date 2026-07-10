@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../resources/search_api_provider.dart';
@@ -19,24 +20,43 @@ class _SearchScreenState extends State<SearchScreen> {
   List<SearchResult> _results = [];
   bool _loading = false;
   String _lastQuery = '';
+  Timer? _debounce;
+  // Numéro de séquence : une réponse lente pour une requête ancienne ne
+  // doit pas écraser les résultats de la requête la plus récente.
+  int _searchSeq = 0;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    final query = value.trim();
+    if (query.length < 2) return;
+    _debounce = Timer(const Duration(milliseconds: 300), () => _search(query));
   }
 
   Future<void> _search(String query) async {
     if (query == _lastQuery) return;
     _lastQuery = query;
+    final seq = ++_searchSeq;
     setState(() => _loading = true);
     try {
       final results = await _api.search(query);
-      if (mounted) setState(() => _results = results);
+      if (!mounted || seq != _searchSeq) return;
+      setState(() {
+        _results = results;
+        _loading = false;
+      });
     } catch (_) {
-      if (mounted) setState(() => _results = []);
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      if (!mounted || seq != _searchSeq) return;
+      setState(() {
+        _results = [];
+        _loading = false;
+      });
     }
   }
 
@@ -69,10 +89,11 @@ class _SearchScreenState extends State<SearchScreen> {
             hintStyle: TextStyle(color: AppColors.textMuted(isDark)),
             border: InputBorder.none,
           ),
-          onChanged: (v) {
-            if (v.trim().length >= 2) _search(v.trim());
+          onChanged: _onQueryChanged,
+          onSubmitted: (v) {
+            _debounce?.cancel();
+            _search(v.trim());
           },
-          onSubmitted: (v) => _search(v.trim()),
         ),
         actions: [
           if (_controller.text.isNotEmpty)
