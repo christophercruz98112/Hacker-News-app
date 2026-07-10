@@ -7,16 +7,16 @@ import '../models/item_model.dart';
 import 'repository.dart';
 
 class NewsDbProvider implements Source, Cache {
-  Database? db;
+  // Un seul Future partagé : deux appels concurrents pendant l'ouverture
+  // déclenchaient plusieurs openDatabase simultanés sur le même fichier.
+  Future<Database>? _dbFuture;
 
-  NewsDbProvider() {
-    init();
-  }
+  Future<Database> get _db => _dbFuture ??= _open();
 
-  Future<void> init() async {
+  Future<Database> _open() async {
     Directory documentsDirectory = await getApplicationDocumentsDirectory();
     final path = join(documentsDirectory.path, "hacker_items.db");
-    db = await openDatabase(
+    return openDatabase(
       path,
       version: 3,
       onCreate: (Database newDb, int version) async {
@@ -79,8 +79,8 @@ class NewsDbProvider implements Source, Cache {
 
   @override
   Future<ItemModel?> fetchItem(int id) async {
-    if (db == null) await init();
-    final maps = await db!.query(
+    final db = await _db;
+    final maps = await db.query(
       "hacker_Items",
       columns: null,
       where: "id = ?",
@@ -92,8 +92,8 @@ class NewsDbProvider implements Source, Cache {
 
   @override
   Future<int> addItem(ItemModel item) async {
-    if (db == null) await init();
-    return await db!.insert(
+    final db = await _db;
+    return await db.insert(
       "hacker_Items",
       item.toMap(),
       conflictAlgorithm: ConflictAlgorithm.ignore,
@@ -102,23 +102,23 @@ class NewsDbProvider implements Source, Cache {
 
   @override
   Future<int> clear() async {
-    if (db == null) return 0;
-    await db!.delete("feed_cache");
-    return db!.delete("hacker_Items");
+    final db = await _db;
+    await db.delete("feed_cache");
+    return db.delete("hacker_Items");
   }
 
   // Invalide seulement les items (scores, compteurs...) en gardant les
   // listes d'ids : le fallback hors-ligne reste intact.
   Future<int> clearItems() async {
-    if (db == null) await init();
-    return db!.delete("hacker_Items");
+    final db = await _db;
+    return db.delete("hacker_Items");
   }
 
   // ── Feed ID cache ────────────────────────────────────────────────────────
 
   Future<List<int>> fetchFeedIds(String feed) async {
-    if (db == null) await init();
-    final maps = await db!.query(
+    final db = await _db;
+    final maps = await db.query(
       "feed_cache",
       columns: ['ids'],
       where: "feed = ?",
@@ -129,8 +129,8 @@ class NewsDbProvider implements Source, Cache {
   }
 
   Future<void> saveFeedIds(String feed, List<int> ids) async {
-    if (db == null) await init();
-    await db!.insert(
+    final db = await _db;
+    await db.insert(
       "feed_cache",
       {
         'feed': feed,
@@ -157,14 +157,14 @@ class NewsDbProvider implements Source, Cache {
   // ── Favorites ────────────────────────────────────────────────────────────
 
   Future<Set<int>> getFavoriteIds() async {
-    if (db == null) await init();
-    final rows = await db!.query("favorites", columns: ["item_id"]);
+    final db = await _db;
+    final rows = await db.query("favorites", columns: ["item_id"]);
     return rows.map((r) => r["item_id"] as int).toSet();
   }
 
   Future<void> addFavorite(int itemId) async {
-    if (db == null) await init();
-    await db!.insert(
+    final db = await _db;
+    await db.insert(
       "favorites",
       {"item_id": itemId},
       conflictAlgorithm: ConflictAlgorithm.ignore,
@@ -172,8 +172,8 @@ class NewsDbProvider implements Source, Cache {
   }
 
   Future<void> removeFavorite(int itemId) async {
-    if (db == null) await init();
-    await db!.delete("favorites", where: "item_id = ?", whereArgs: [itemId]);
+    final db = await _db;
+    await db.delete("favorites", where: "item_id = ?", whereArgs: [itemId]);
   }
 }
 
