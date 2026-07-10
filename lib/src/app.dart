@@ -21,11 +21,14 @@ class App extends StatelessWidget {
           create: (_) => FavoritesProvider()..load(),
         ),
       ],
-      child: Consumer2<AppThemeProvider, LocaleProvider>(
-        builder: (context, themeProvider, localeProvider, child) {
-          return CommentsProvider(
-            child: StoriesProvider(
-              child: MaterialApp(
+      // Les providers de blocs vivent AU-DESSUS du Consumer2 : un changement
+      // de thème ou de langue ne doit pas recréer les blocs (refetch complet,
+      // perte du scroll, streams jamais fermés).
+      child: CommentsProvider(
+        child: StoriesProvider(
+          child: Consumer2<AppThemeProvider, LocaleProvider>(
+            builder: (context, themeProvider, localeProvider, child) {
+              return MaterialApp(
                 debugShowCheckedModeBanner: false,
                 title: localeProvider.t.get('app_title'),
                 theme: AppTheme.lightTheme,
@@ -33,16 +36,17 @@ class App extends StatelessWidget {
                 themeMode: themeProvider.flutterThemeMode,
                 home: const NewsList(),
                 onGenerateRoute: routes,
-              ),
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
   }
 
   Route routes(RouteSettings settings) {
-    if (settings.name == '/') {
+    final itemId = int.tryParse(settings.name?.replaceFirst('/', '') ?? '');
+    if (itemId == null) {
       return MaterialPageRoute(
         builder: (context) {
           final storiesBloc = StoriesProvider.of(context);
@@ -50,15 +54,13 @@ class App extends StatelessWidget {
           return const NewsList();
         },
       );
-    } else {
-      return MaterialPageRoute(
-        builder: (context) {
-          final commentsBloc = CommentsProvider.of(context);
-          final int itemId = int.parse(settings.name!.replaceFirst('/', ''));
-          commentsBloc.fetchItemWithComments(itemId);
-          return NewsDetail(key: key, itemId: itemId);
-        },
-      );
     }
+    return MaterialPageRoute(
+      builder: (context) {
+        final commentsBloc = CommentsProvider.of(context);
+        commentsBloc.fetchItemWithComments(itemId);
+        return NewsDetail(key: ValueKey(itemId), itemId: itemId);
+      },
+    );
   }
 }
