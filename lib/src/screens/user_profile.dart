@@ -4,46 +4,61 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/user_model.dart';
 import '../resources/news_api_provider.dart';
 
-class UserProfileScreen extends StatelessWidget {
+class UserProfileScreen extends StatefulWidget {
   final String username;
 
-  const UserProfileScreen({required this.username});
+  const UserProfileScreen({super.key, required this.username});
+
+  @override
+  State<UserProfileScreen> createState() => _UserProfileScreenState();
+}
+
+class _UserProfileScreenState extends State<UserProfileScreen> {
+  // Mémorisé : un future créé dans build() relançait la requête
+  // à chaque rebuild de l'écran.
+  late Future<UserModel?> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = NewsApiProvider.getUser(widget.username);
+  }
+
+  void _retry() {
+    setState(() => _future = NewsApiProvider.getUser(widget.username));
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(title: Text(username)),
+      appBar: AppBar(title: Text(widget.username)),
       body: FutureBuilder<UserModel?>(
-        future: NewsApiProvider.getUser(username),
+        future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (snapshot.hasError) {
+          // getUser rend null aussi bien pour un utilisateur inexistant
+          // que pour une erreur réseau : on propose de réessayer.
+          if (!snapshot.hasData || snapshot.data == null) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                  const Icon(Icons.person_off_outlined, size: 48),
                   const SizedBox(height: 16),
-                  Text('Erreur: ${snapshot.error}'),
+                  const Text('Utilisateur non trouvé'),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () {
-                      // Retry
-                    },
+                    onPressed: _retry,
                     child: const Text('Réessayer'),
                   ),
                 ],
               ),
             );
-          }
-
-          if (!snapshot.hasData || snapshot.data == null) {
-            return const Center(child: Text('Utilisateur non trouvé'));
           }
 
           final user = snapshot.data!;
