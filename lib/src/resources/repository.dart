@@ -2,7 +2,6 @@ import 'dart:async';
 import 'news_api_provider.dart';
 import 'news_db_provider.dart';
 import '../models/item_model.dart';
-import '../models/user_model.dart';
 
 class Repository {
   final _api = NewsApiProvider();
@@ -44,14 +43,6 @@ class Repository {
       // Réseau indisponible → retourne le cache local
       final cached = await newsDbProvider.fetchFeedIds(feed);
       return cached;
-    }
-  }
-
-  Future<UserModel?> fetchUser(String username) async {
-    try {
-      return await _api.fetchUser(username);
-    } catch (_) {
-      return null;
     }
   }
 
