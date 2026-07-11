@@ -89,6 +89,7 @@ class Translations {
       'search': 'Rechercher',
       'search_hint': 'Chercher un article...',
       'search_no_results': 'Aucun résultat',
+      'search_prompt': 'Recherchez parmi les articles\nde Hacker News',
       'saved': 'Sauvegardés',
       'no_saved': 'Aucun article sauvegardé',
       'share': 'Partager',
@@ -144,6 +145,7 @@ class Translations {
       'search': 'Search',
       'search_hint': 'Search articles...',
       'search_no_results': 'No results',
+      'search_prompt': 'Search Hacker News\nstories',
       'saved': 'Saved',
       'no_saved': 'No saved articles',
       'share': 'Share',
@@ -164,7 +166,8 @@ class Translations {
   }
 
   String timeAgo(int timestamp) {
-    final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    if (timestamp <= 0) return '';
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final diff = now - timestamp;
 
     String unit;
@@ -184,7 +187,10 @@ class Translations {
       unit = translate('days');
     }
 
-    return '$value$unit ${translate('ago')}';
+    // « il y a 20m » en français, « 20m ago » en anglais.
+    return locale == AppLocale.fr
+        ? '${translate('ago')} $value$unit'
+        : '$value$unit ${translate('ago')}';
   }
 }
 

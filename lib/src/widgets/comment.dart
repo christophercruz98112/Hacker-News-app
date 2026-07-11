@@ -25,8 +25,9 @@ class Comment extends StatefulWidget {
 }
 
 class _CommentState extends State<Comment> {
-  // collapse = masque texte + enfants (tap sur l'en-tête)
-  bool _collapsed = true;
+  // collapse = masque texte + enfants (tap sur l'en-tête).
+  // Visible par défaut : un fil ne se lit pas en tapant chaque commentaire.
+  bool _collapsed = false;
   // kidsExpanded = affiche les réponses enfants
   bool _kidsExpanded = false;
   bool _isTranslating = false;

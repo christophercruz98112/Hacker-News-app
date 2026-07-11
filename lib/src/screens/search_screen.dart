@@ -33,6 +33,8 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _onQueryChanged(String value) {
+    // Rafraîchit l'affichage du bouton « effacer » de l'AppBar.
+    setState(() {});
     _debounce?.cancel();
     final query = value.trim();
     if (query.length < 2) return;
@@ -119,11 +121,27 @@ class _SearchScreenState extends State<SearchScreen> {
         child: CircularProgressIndicator(color: AppColors.orange),
       );
     }
-    if (_results.isEmpty && _lastQuery.isNotEmpty) {
+    if (_results.isEmpty) {
+      // État initial (invite) ou recherche sans résultat.
+      final beforeFirstSearch = _lastQuery.isEmpty;
       return Center(
-        child: Text(
-          t.get('search_no_results'),
-          style: TextStyle(color: AppColors.textMuted(isDark)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              beforeFirstSearch ? Icons.search : Icons.search_off,
+              size: 56,
+              color: AppColors.textMuted(isDark),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              beforeFirstSearch
+                  ? t.get('search_prompt')
+                  : t.get('search_no_results'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textMuted(isDark)),
+            ),
+          ],
         ),
       );
     }
