@@ -17,6 +17,14 @@ class AboutScreen extends StatelessWidget {
   static const _apk =
       'https://github.com/Sera3829/Hacker-News-app/releases/download/v1.1/Hacker.News.apk';
 
+  // --split-per-abi préfixe le versionCode par ABI (arm64-v8a → 2000 + n) :
+  // on affiche le numéro de build d'origine, pas « 2007 ».
+  String _formatVersion(PackageInfo info) {
+    final raw = int.tryParse(info.buildNumber) ?? 0;
+    final build = raw >= 1000 ? raw % 1000 : raw;
+    return '${info.version} (build $build)';
+  }
+
   Future<void> _launch(String url) async {
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
@@ -63,7 +71,7 @@ class AboutScreen extends StatelessWidget {
               t: t,
               isDark: isDark,
               version: snapshot.hasData
-                  ? '${snapshot.data!.version} (build ${snapshot.data!.buildNumber})'
+                  ? _formatVersion(snapshot.data!)
                   : '…',
             ),
           ),
