@@ -47,8 +47,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Version épinglée = celle du poste de dev. Le « stable » flottant du
+      # runner a produit un APK dont la WebView restait blanche (régression
+      # absente de 3.41.9) : diagnostiqué le 12/07/2026, release locale OK,
+      # release CI KO à code identique. Mettre à jour en même temps que le
+      # Flutter local, après test.
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: 3.41.9
           channel: stable
           cache: true
 
