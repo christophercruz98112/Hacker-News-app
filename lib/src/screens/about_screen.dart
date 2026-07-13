@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_translations.dart';
@@ -8,7 +9,6 @@ import '../theme/app_colors.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static const _version = '1.1.0';
   static const _email = '70382983b@gmail.com';
   static const _github = 'https://github.com/Sera3829';
   static const _githubRepo = 'https://github.com/Sera3829/Hacker-News-app';
@@ -55,7 +55,18 @@ class AboutScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
           const SizedBox(height: 24),
-          _AppHeader(t: t, isDark: isDark, version: _version),
+          // Version lue depuis le package : la constante codée en dur
+          // affichait « 1.1.0 » quel que soit l'APK réellement installé.
+          FutureBuilder<PackageInfo>(
+            future: PackageInfo.fromPlatform(),
+            builder: (context, snapshot) => _AppHeader(
+              t: t,
+              isDark: isDark,
+              version: snapshot.hasData
+                  ? '${snapshot.data!.version} (build ${snapshot.data!.buildNumber})'
+                  : '…',
+            ),
+          ),
           const SizedBox(height: 28),
 
           _SectionLabel(text: t.get('about_section_app'), isDark: isDark),
