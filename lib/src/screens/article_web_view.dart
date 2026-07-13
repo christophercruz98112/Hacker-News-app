@@ -28,6 +28,7 @@ class ArticleWebView extends StatefulWidget {
 class _ArticleWebViewState extends State<ArticleWebView> {
   late final WebViewController controller;
   bool _isLoading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -43,13 +44,23 @@ class _ArticleWebViewState extends State<ArticleWebView> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (String url) {
-            setState(() => _isLoading = true);
+            setState(() {
+              _isLoading = true;
+              _failed = false;
+            });
           },
           onPageFinished: (String url) {
             setState(() => _isLoading = false);
           },
           onWebResourceError: (WebResourceError error) {
-            setState(() => _isLoading = false);
+            // Seul un échec de la page principale justifie l'écran d'erreur ;
+            // une image ou un iframe cassé ne doit pas tout masquer.
+            if (error.isForMainFrame ?? true) {
+              setState(() {
+                _isLoading = false;
+                _failed = true;
+              });
+            }
           },
         ),
       )
@@ -75,11 +86,26 @@ class _ArticleWebViewState extends State<ArticleWebView> {
         .toList();
   }
 
+  /// Construit directement l'URL *.translate.goog (hôte : « - » doublés puis
+  /// « . » remplacés par « - »). L'ancien point d'entrée
+  /// translate.google.com/translate redirige certes en curl, mais sert une
+  /// page blanche (anti-bot/consentement) dans une WebView Android.
   String _buildTranslatedUrl(String url, String lang) {
-    if (widget.translate && lang == 'fr') {
-      return "https://translate.google.com/translate?sl=en&tl=fr&u=${Uri.encodeComponent(url)}";
-    }
-    return url;
+    if (!widget.translate || lang != 'fr') return url;
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return url;
+    final host = uri.host.replaceAll('-', '--').replaceAll('.', '-');
+    return uri.replace(
+      scheme: 'https',
+      host: '$host.translate.goog',
+      queryParameters: {
+        ...uri.queryParameters,
+        '_x_tr_sl': 'en',
+        '_x_tr_tl': 'fr',
+        '_x_tr_hl': 'fr',
+        if (uri.scheme == 'http') '_x_tr_sch': 'http',
+      },
+    ).toString();
   }
 
   Future<void> _openExternally() async {
@@ -89,25 +115,87 @@ class _ArticleWebViewState extends State<ArticleWebView> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Article"),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.open_in_new, size: 22),
-            tooltip: 'Ouvrir dans le navigateur',
+  void _retry() {
+    setState(() {
+      _failed = false;
+      _isLoading = true;
+    });
+    controller.loadRequest(
+      Uri.parse(_buildTranslatedUrl(widget.url, widget.languageCode)),
+    );
+  }
+
+  Widget _buildErrorView() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: isDark ? const Color(0xFF8B949E) : const Color(0xFF6E7781),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Impossible de charger la page',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: _retry,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Réessayer'),
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
             onPressed: _openExternally,
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: const Text('Ouvrir dans le navigateur'),
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          WebViewWidget(controller: controller),
-          if (_isLoading)
-            const Positioned.fill(child: ArticleSkeletonLoader()),
-        ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Le bouton retour remonte l'historique de la WebView avant de
+    // fermer l'écran (sinon impossible de revenir d'un lien suivi).
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final navigator = Navigator.of(context);
+        if (await controller.canGoBack()) {
+          await controller.goBack();
+        } else {
+          navigator.pop();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text("Article"),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.open_in_new, size: 22),
+              tooltip: 'Ouvrir dans le navigateur',
+              onPressed: _openExternally,
+            ),
+          ],
+        ),
+        body: Stack(
+          children: [
+            WebViewWidget(controller: controller),
+            if (_failed)
+              Positioned.fill(child: _buildErrorView())
+            else if (_isLoading)
+              const Positioned.fill(child: ArticleSkeletonLoader()),
+          ],
+        ),
       ),
     );
   }
