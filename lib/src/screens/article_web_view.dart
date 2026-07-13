@@ -9,9 +9,10 @@ class ArticleWebView extends StatefulWidget {
   final String url;
   final String languageCode;
 
-  /// Route la page par Google Translate quand la langue est le français.
+  /// Charge la page traduite d'office quand la langue est le français.
   /// À désactiver pour les pages interactives (candidatures, logins, OAuth…)
-  /// que le proxy translate.goog casse via CORS.
+  /// que le proxy translate.goog casse via CORS — la bascule de l'AppBar
+  /// reste disponible pour traduire ponctuellement à la lecture.
   final bool translate;
 
   const ArticleWebView({
@@ -30,14 +31,16 @@ class _ArticleWebViewState extends State<ArticleWebView> {
   bool _isLoading = true;
   bool _failed = false;
 
+  // La traduction par proxy est incompatible avec les sites derrière
+  // Cloudflare : leur challenge anti-bot ne peut pas s'exécuter depuis
+  // l'origine *.translate.goog (SecurityError sur replaceState) et la
+  // page reste blanche. D'où la bascule traduit/original dans l'AppBar.
+  late bool _translateEnabled =
+      widget.translate && widget.languageCode == 'fr';
+
   @override
   void initState() {
     super.initState();
-
-    final targetUrl = _buildTranslatedUrl(
-      widget.url,
-      widget.languageCode,
-    );
 
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -64,7 +67,7 @@ class _ArticleWebViewState extends State<ArticleWebView> {
           },
         ),
       )
-      ..loadRequest(Uri.parse(targetUrl));
+      ..loadRequest(Uri.parse(_currentUrl()));
 
     // Active les champs d'upload de fichier (<input type="file">) dans la
     // WebView Android — indispensable pour joindre un CV à une candidature.
@@ -86,12 +89,14 @@ class _ArticleWebViewState extends State<ArticleWebView> {
         .toList();
   }
 
+  String _currentUrl() =>
+      _translateEnabled ? _buildTranslatedUrl(widget.url) : widget.url;
+
   /// Construit directement l'URL *.translate.goog (hôte : « - » doublés puis
   /// « . » remplacés par « - »). L'ancien point d'entrée
   /// translate.google.com/translate redirige certes en curl, mais sert une
   /// page blanche (anti-bot/consentement) dans une WebView Android.
-  String _buildTranslatedUrl(String url, String lang) {
-    if (!widget.translate || lang != 'fr') return url;
+  String _buildTranslatedUrl(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) return url;
     final host = uri.host.replaceAll('-', '--').replaceAll('.', '-');
@@ -115,14 +120,17 @@ class _ArticleWebViewState extends State<ArticleWebView> {
     }
   }
 
-  void _retry() {
+  void _reload() {
     setState(() {
       _failed = false;
       _isLoading = true;
     });
-    controller.loadRequest(
-      Uri.parse(_buildTranslatedUrl(widget.url, widget.languageCode)),
-    );
+    controller.loadRequest(Uri.parse(_currentUrl()));
+  }
+
+  void _toggleTranslate() {
+    setState(() => _translateEnabled = !_translateEnabled);
+    _reload();
   }
 
   Widget _buildErrorView() {
@@ -146,10 +154,18 @@ class _ArticleWebViewState extends State<ArticleWebView> {
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(
-            onPressed: _retry,
+            onPressed: _reload,
             icon: const Icon(Icons.refresh, size: 18),
             label: const Text('Réessayer'),
           ),
+          if (_translateEnabled) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _toggleTranslate,
+              icon: const Icon(Icons.translate, size: 18),
+              label: const Text('Ouvrir sans traduction'),
+            ),
+          ],
           const SizedBox(height: 8),
           TextButton.icon(
             onPressed: _openExternally,
@@ -180,6 +196,24 @@ class _ArticleWebViewState extends State<ArticleWebView> {
         appBar: AppBar(
           title: const Text("Article"),
           actions: [
+            // Bascule traduit/original : indispensable pour les sites où le
+            // proxy de traduction ne peut pas fonctionner (Cloudflare,
+            // paywalls...) et pour traduire à la demande les offres d'emploi
+            // (ouvertes en original pour que la candidature fonctionne).
+            if (widget.languageCode == 'fr')
+              IconButton(
+                icon: Icon(
+                  Icons.translate,
+                  size: 22,
+                  color: _translateEnabled
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                ),
+                tooltip: _translateEnabled
+                    ? 'Voir la version originale'
+                    : 'Traduire en français',
+                onPressed: _toggleTranslate,
+              ),
             IconButton(
               icon: const Icon(Icons.open_in_new, size: 22),
               tooltip: 'Ouvrir dans le navigateur',
